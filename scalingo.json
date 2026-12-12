@@ -1,0 +1,23 @@
+{
+  "name": "AutoFlow Workshop",
+  "description": "Verkstadssystem för bilverkstäder (API + webb i en container, PostgreSQL)",
+  "repository": "https://github.com/dejan-coder/AutoFlow-Workshop",
+  "env": {
+    "NODE_ENV": {
+      "value": "production",
+      "description": "Driftläge: https-krav, säkra kakor"
+    },
+    "DATABASE_SSL": {
+      "value": "no-verify",
+      "description": "Krypterad anslutning till Scalingos databas"
+    },
+    "SETUP_TOKEN": {
+      "description": "Engångskod för att skapa första administratören (minst 12 tecken)",
+      "required": true
+    },
+    "SMS_PROVIDER": {
+      "value": "log",
+      "description": "log = skicka inte på riktigt, 46elks = skicka SMS"
+    }
+  }
+}
