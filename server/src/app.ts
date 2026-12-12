@@ -38,6 +38,14 @@ export interface AppOptions {
   smsProvider?: SmsProvider;
   /** Mapp med byggd webb (web/dist) som servern ska visa. */
   webDir?: string;
+  /** Skicka inloggningskakan bara över https. */
+  cookieSecure?: boolean;
+  /** Skicka http-besök vidare till https (bakom molnleverantörens lastbalanserare). */
+  forceHttps?: boolean;
+  /** Engångskod för att skapa första administratören. */
+  setupToken?: string;
+  /** Kräv engångskoden (i drift). Utan kod går det då inte att skapa administratör via webben. */
+  requireSetupToken?: boolean;
 }
 
 export async function buildApp(db: Db, opts: AppOptions = {}) {
@@ -71,10 +79,42 @@ export async function buildApp(db: Db, opts: AppOptions = {}) {
     return reply.code(500).send({ error: 'internal_error', message: 'Något gick fel' });
   });
 
-  app.get('/health', async () => ({ status: 'ok' }));
+  if (opts.forceHttps) {
+    app.addHook('onRequest', async (req, reply) => {
+      // Hälsokontrollen anropas internt över http och ska inte skickas vidare
+      if (req.protocol === 'http' && !req.url.startsWith('/health')) {
+        return reply.redirect(`https://${req.hostname}${req.url}`, 301);
+      }
+    });
+  }
+
+  // Grundläggande säkerhetsrubriker på alla svar
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'same-origin');
+    reply.header('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    if (opts.forceHttps || opts.cookieSecure) reply.header('Strict-Transport-Security', 'max-age=31536000');
+    if (req.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
+  });
+
+  // Hälsokontroll för molnleverantören: svarar 503 om databasen inte går att nå
+  app.get('/health', async (req, reply) => {
+    try {
+      await db.query('SELECT 1');
+      return { status: 'ok', database: 'ok' };
+    } catch (err) {
+      req.log.error(err, 'Hälsokontroll: databasen svarar inte');
+      return reply.code(503).send({ status: 'error', database: 'unreachable' });
+    }
+  });
 
   // Inloggningskontrollen registreras direkt på appen så att den gäller alla API-vägar
-  await authRoutes(app);
+  await authRoutes(app, {
+    cookieSecure: opts.cookieSecure ?? false,
+    setupToken: opts.setupToken,
+    requireSetupToken: opts.requireSetupToken ?? false,
+  });
 
   await app.register(customerRoutes);
   await app.register(vehicleRoutes);

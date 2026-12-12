@@ -40,11 +40,17 @@ Första gången du öppnar programmet skapar du verkstadens administratör. Med 
 
 Gå sedan till **Inställningar** och fyll i verkstadens uppgifter (visas på offerter och fakturor), SMS-mallar och kontoplan.
 
+## Driftsättning i molnet
+Se [AutoFlow i molnet](docs/molndrift.md): rekommenderad leverantör (Scalingo, EU), miljövariabler, backup och en
+steg-för-steg-guide. Kort: `Procfile` startar programmet och kör databasmigreringar efter varje ny version, `/health`
+kontrollerar att programmet och databasen svarar, och i drift (`NODE_ENV=production`) krävs https och en
+installationskod (`SETUP_TOKEN`) för att skapa den första administratören.
+
 ## Driftsättning med Docker
 ```bash
 docker compose --profile app up -d --build   # databas + program på http://localhost:3000
 ```
-Sätt `COOKIE_SECURE=true` när programmet körs bakom HTTPS, och ett eget `DB_PASSWORD`.
+Sätt ett eget `DB_PASSWORD`. Bakom https: sätt `COOKIE_SECURE=true` och `FORCE_HTTPS=true`.
 
 ## Koppla in externa tjänster
 Inställningarna görs med miljövariabler (se `server/.env.example`).

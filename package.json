@@ -2,7 +2,7 @@
   "name": "autoflow-workshop",
   "version": "0.1.0",
   "private": true,
-  "description": "Modul\u00e4rt verkstadssystem f\u00f6r bilverkst\u00e4der",
+  "description": "Modulärt verkstadssystem för bilverkstäder",
   "workspaces": [
     "server",
     "web"
@@ -14,6 +14,10 @@
     "test": "npm test -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
     "build": "npm run build -w web",
-    "seed": "npm run seed -w server"
+    "seed": "npm run seed -w server",
+    "start": "node --import tsx server/src/index.ts"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }

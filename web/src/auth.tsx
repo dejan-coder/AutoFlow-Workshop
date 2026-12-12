@@ -17,8 +17,8 @@ export function useAuth() {
 
 /** Visar inloggning (eller första-start) tills användaren är inloggad. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<{ setup_required: boolean; user: User | null } | null>(null);
-  const refresh = () => get<{ setup_required: boolean; user: User | null }>('/api/auth/status').then(setStatus);
+  const [status, setStatus] = useState<{ setup_required: boolean; setup_token_required?: boolean; user: User | null } | null>(null);
+  const refresh = () => get<{ setup_required: boolean; setup_token_required?: boolean; user: User | null }>('/api/auth/status').then(setStatus);
 
   useEffect(() => {
     refresh().catch(() => setStatus({ setup_required: false, user: null }));
@@ -29,7 +29,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (!status) return <div className="auth-screen"><div className="auth-card">Laddar…</div></div>;
   if (!status.user) {
-    return status.setup_required ? <SetupForm onDone={refresh} /> : <LoginForm onDone={refresh} />;
+    return status.setup_required ? <SetupForm onDone={refresh} needsToken={!!status.setup_token_required} /> : <LoginForm onDone={refresh} />;
   }
   const user = status.user;
   const value: AuthState = {
@@ -89,8 +89,8 @@ function LoginForm({ onDone }: { onDone: () => void }) {
   );
 }
 
-function SetupForm({ onDone }: { onDone: () => void }) {
-  const [f, setF] = useState({ name: '', email: '', password: '', password2: '' });
+function SetupForm({ onDone, needsToken }: { onDone: () => void; needsToken: boolean }) {
+  const [f, setF] = useState({ name: '', email: '', password: '', password2: '', setup_token: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -100,7 +100,12 @@ function SetupForm({ onDone }: { onDone: () => void }) {
     setError('');
     if (f.password !== f.password2) return setErrors({ password2: 'Lösenorden är inte lika' });
     try {
-      await post('/api/auth/setup', { name: f.name, email: f.email, password: f.password });
+      await post('/api/auth/setup', {
+        name: f.name,
+        email: f.email,
+        password: f.password,
+        ...(needsToken ? { setup_token: f.setup_token } : {}),
+      });
       onDone();
     } catch (err) {
       if (err instanceof ApiError) {
@@ -115,7 +120,12 @@ function SetupForm({ onDone }: { onDone: () => void }) {
         <Brand />
         <h1>Välkommen!</h1>
         <p className="muted">Skapa verkstadens administratör. Fler användare lägger du till under Inställningar.</p>
-        <Field label="Ditt namn" error={errors.name}><input value={f.name} onChange={set('name')} autoFocus required /></Field>
+        {needsToken && (
+          <Field label="Installationskod (SETUP_TOKEN)" error={errors.setup_token}>
+            <input type="password" autoComplete="off" value={f.setup_token} onChange={set('setup_token')} autoFocus required />
+          </Field>
+        )}
+        <Field label="Ditt namn" error={errors.name}><input value={f.name} onChange={set('name')} autoFocus={!needsToken} required /></Field>
         <Field label="E-post" error={errors.email}><input type="email" value={f.email} onChange={set('email')} required /></Field>
         <Field label="Lösenord (minst 8 tecken)" error={errors.password}><input type="password" autoComplete="new-password" value={f.password} onChange={set('password')} required /></Field>
         <Field label="Upprepa lösenord" error={errors.password2}><input type="password" autoComplete="new-password" value={f.password2} onChange={set('password2')} required /></Field>

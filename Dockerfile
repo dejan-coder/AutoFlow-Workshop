@@ -1,4 +1,5 @@
-# Bygger webben och kör API + webb i en och samma container
+# Bygger webben och kör API + webb i en och samma container.
+# Används för egen drift med Docker. På Scalingo används i stället Procfile (buildpack).
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -14,8 +15,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY web/package.json web/
-# tsx behövs för att köra TypeScript-källkoden direkt
-RUN npm ci --workspace server --include-workspace-root=false && npm install --workspace server --no-save tsx && npm cache clean --force
+RUN npm ci --omit=dev --workspace server && npm cache clean --force
 COPY server server
 COPY --from=build /app/web/dist web/dist
 USER node

@@ -53,12 +53,12 @@ async function createSession(q: Q, userId: number) {
   return token;
 }
 
-function setSessionCookie(reply: FastifyReply, token: string) {
+function setSessionCookie(reply: FastifyReply, token: string, secure: boolean) {
   reply.setCookie(SESSION_COOKIE, token, {
     path: '/',
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.COOKIE_SECURE === 'true',
+    secure,
     maxAge: SESSION_DAYS * 86400,
   });
 }
@@ -122,8 +122,24 @@ const userUpdate = z
 
 const USER_COLS = 'id, email, name, role, mechanic_id, active, last_login_at, created_at';
 
-export async function authRoutes(app: FastifyInstance) {
+export interface AuthOptions {
+  cookieSecure?: boolean;
+  setupToken?: string;
+  requireSetupToken?: boolean;
+}
+
+function sameSecret(given: string, expected: string) {
+  const a = createHash('sha256').update(given).digest();
+  const b = createHash('sha256').update(expected).digest();
+  return timingSafeEqual(a, b);
+}
+
+export async function authRoutes(app: FastifyInstance, opts: AuthOptions = {}) {
   const { db } = app;
+  const cookieSecure = opts.cookieSecure ?? false;
+  // I drift ligger programmet öppet på internet: utan engångskod kunde vem som helst som hittar adressen
+  // först bli administratör. Koden sätts som miljövariabeln SETUP_TOKEN.
+  const setupTokenRequired = !!opts.setupToken || !!opts.requireSetupToken;
 
   app.addHook('onRequest', async (req: FastifyRequest) => {
     const path = req.url.split('?')[0];
@@ -159,12 +175,26 @@ export async function authRoutes(app: FastifyInstance) {
           )
         ).rows[0] ?? null;
     }
-    return { setup_required: count === 0, user };
+    return { setup_required: count === 0, setup_token_required: count === 0 && setupTokenRequired, user };
   });
 
   // Första start: skapa administratören
   app.post('/api/auth/setup', async (req, reply) => {
-    const data = userCreate.omit({ role: true, mechanic_id: true }).parse(req.body);
+    const data = userCreate
+      .omit({ role: true, mechanic_id: true })
+      .extend({ setup_token: z.string().max(500).optional() })
+      .parse(req.body);
+    if (setupTokenRequired) {
+      if (!opts.setupToken) {
+        throw new AppError(403, 'setup_disabled', 'Installationskoden (SETUP_TOKEN) är inte inställd hos molnleverantören. Sätt den och försök igen.');
+      }
+      const key = `setup|${req.ip}`;
+      if (tooManyAttempts(key)) throw new AppError(429, 'too_many_attempts', 'För många försök. Vänta en stund och försök igen.');
+      if (!data.setup_token || !sameSecret(data.setup_token, opts.setupToken)) {
+        recordFailure(key);
+        throw new AppError(403, 'invalid_setup_token', 'Fel installationskod', [{ field: 'setup_token', message: 'Fel installationskod' }]);
+      }
+    }
     const client = await db.connect();
     try {
       await client.query('BEGIN');
@@ -179,7 +209,7 @@ export async function authRoutes(app: FastifyInstance) {
       ).rows[0];
       const token = await createSession(client, user.id);
       await client.query('COMMIT');
-      setSessionCookie(reply, token);
+      setSessionCookie(reply, token, cookieSecure);
       return reply.code(201).send({ user });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -207,7 +237,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
     failures.delete(key);
     const token = await createSession(db, row.id);
-    setSessionCookie(reply, token);
+    setSessionCookie(reply, token, cookieSecure);
     const { password_hash: _ph, active: _a, ...user } = row;
     return { user };
   });
