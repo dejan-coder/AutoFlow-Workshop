@@ -46,6 +46,10 @@ steg-för-steg-guide. Kort: `Procfile` startar programmet och kör databasmigrer
 kontrollerar att programmet och databasen svarar, och i drift (`NODE_ENV=production`) krävs https och en
 installationskod (`SETUP_TOKEN`) för att skapa den första administratören.
 
+## Egen server i verkstaden (Windows)
+Se [AutoFlow på en egen server-dator](docs/lokal-server.md). `windows/installera-server.ps1` installerar databas och program,
+autostart, brandväggsregel och daglig backup.
+
 ## Driftsättning med Docker
 ```bash
 docker compose --profile app up -d --build   # databas + program på http://localhost:3000
