@@ -14,6 +14,7 @@ enheter. Ingen port öppnas mot internet. Alternativet är [drift i molnet](moln
 ## Installera
 Ladda ner koden till datorn, öppna PowerShell med **Kör som administratör** i mappen och kör ett av kommandona.
 Node.js, PostgreSQL och Tailscale installeras om de saknas.
+Det går också att dubbelklicka på `windows\installera-server.cmd` eller `windows\installera-backup.cmd`.
 
 **1. Servern (Autodena)**
 ```powershell
