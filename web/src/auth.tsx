@@ -2,6 +2,14 @@ import { createContext, useContext, useEffect, useState, type FormEvent, type Re
 import { ApiError, get, post, type Role, type User } from './api';
 import { Field } from './components/Field';
 
+interface Status {
+  setup_required: boolean;
+  setup_token_required?: boolean;
+  user: User | null;
+  /** Finns bara på reservdatorn, som visar en kopia av serverns data. */
+  standby?: { copied_at: string | null };
+}
+
 interface AuthState {
   user: User;
   logout: () => Promise<void>;
@@ -17,8 +25,8 @@ export function useAuth() {
 
 /** Visar inloggning (eller första-start) tills användaren är inloggad. */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<{ setup_required: boolean; setup_token_required?: boolean; user: User | null } | null>(null);
-  const refresh = () => get<{ setup_required: boolean; setup_token_required?: boolean; user: User | null }>('/api/auth/status').then(setStatus);
+  const [status, setStatus] = useState<Status | null>(null);
+  const refresh = () => get<Status>('/api/auth/status').then(setStatus);
 
   useEffect(() => {
     refresh().catch(() => setStatus({ setup_required: false, user: null }));
@@ -29,19 +37,41 @@ export function AuthGate({ children }: { children: ReactNode }) {
 
   if (!status) return <div className="auth-screen"><div className="auth-card">Laddar…</div></div>;
   if (!status.user) {
-    return status.setup_required ? <SetupForm onDone={refresh} needsToken={!!status.setup_token_required} /> : <LoginForm onDone={refresh} />;
+    return (
+      <>
+        <StandbyBanner standby={status.standby} />
+        {status.setup_required ? <SetupForm onDone={refresh} needsToken={!!status.setup_token_required} /> : <LoginForm onDone={refresh} />}
+      </>
+    );
   }
   const user = status.user;
   const value: AuthState = {
     user,
     logout: async () => {
       await post('/api/auth/logout');
-      setStatus({ setup_required: false, user: null });
+      setStatus({ ...status, setup_required: false, user: null });
       location.hash = '#/';
     },
     can: (...roles) => roles.includes(user.role),
   };
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      <StandbyBanner standby={status.standby} />
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+function StandbyBanner({ standby }: { standby: Status['standby'] }) {
+  if (!standby) return null;
+  const at = standby.copied_at
+    ? new Date(standby.copied_at).toLocaleString('sv-SE', { dateStyle: 'short', timeStyle: 'short' })
+    : null;
+  return (
+    <div className="standby-banner" role="status">
+      <strong>Reservläge.</strong> {at ? `Uppgifterna är en kopia från ${at}.` : 'Ingen kopia från servern har lästs in än.'} Här går det bara att läsa.
+    </div>
+  );
 }
 
 function Brand() {

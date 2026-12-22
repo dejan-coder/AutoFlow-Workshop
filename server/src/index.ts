@@ -20,9 +20,10 @@ const app = await buildApp(db, {
   forceHttps: config.forceHttps,
   setupToken: config.setupToken,
   requireSetupToken: config.production,
+  standby: config.standby,
 });
 
-if (config.production && !config.setupToken) {
+if (config.production && !config.setupToken && !config.standby) {
   app.log.warn('SETUP_TOKEN är inte satt. Om databasen saknar användare går det inte att skapa administratören förrän den sätts.');
 }
 

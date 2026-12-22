@@ -19,6 +19,8 @@ export interface Config {
   forceHttps: boolean;
   /** Engångskod som krävs för att skapa den första administratören. */
   setupToken?: string;
+  /** Reservläge: programmet visar en kopia av serverns data och går bara att läsa i. */
+  standby: boolean;
 }
 
 const bool = (v: string | undefined, fallback: boolean) => {
@@ -60,6 +62,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure: bool(env.COOKIE_SECURE, production),
     forceHttps: bool(env.FORCE_HTTPS, production),
     setupToken,
+    standby: bool(env.STANDBY, false),
   };
 }
 

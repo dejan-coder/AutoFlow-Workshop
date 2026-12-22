@@ -126,6 +126,7 @@ export interface AuthOptions {
   cookieSecure?: boolean;
   setupToken?: string;
   requireSetupToken?: boolean;
+  standby?: boolean;
 }
 
 function sameSecret(given: string, expected: string) {
@@ -175,7 +176,13 @@ export async function authRoutes(app: FastifyInstance, opts: AuthOptions = {}) {
           )
         ).rows[0] ?? null;
     }
-    return { setup_required: count === 0, setup_token_required: count === 0 && setupTokenRequired, user };
+    const result = { setup_required: count === 0, setup_token_required: count === 0 && setupTokenRequired, user };
+    if (!opts.standby) return result;
+    // Tidpunkten sparas som kommentar på databasen när kopian läses in, se windows/gemensamt.ps1
+    const copiedAt = (await db.query<{ at: string | null }>(
+      `SELECT shobj_description(oid, 'pg_database') AS at FROM pg_database WHERE datname = current_database()`,
+    )).rows[0].at;
+    return { ...result, setup_required: false, standby: { copied_at: copiedAt || null } };
   });
 
   // Första start: skapa administratören

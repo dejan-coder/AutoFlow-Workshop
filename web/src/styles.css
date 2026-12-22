@@ -193,6 +193,7 @@ ul.plain li:last-child { border-bottom: 0; }
 .input-with-button { display: flex; gap: 6px; }
 .input-with-button button { flex: none; padding: 8px 10px; }
 h3 { margin: 18px 0 8px; font-size: 15px; }
+.standby-banner { position: sticky; top: 0; z-index: 10; padding: 10px 16px; background: #92400e; color: #fff; font-size: 14px; text-align: center; }
 @media (max-width: 760px) {
   .user-box { margin-top: 8px; padding: 8px 0 0; }
 }

@@ -134,4 +134,31 @@ describe('drift i molnet', () => {
     const results = await Promise.all([migrate(db), migrate(db)]);
     expect(results.flat()).toEqual([]);
   });
+
+  it('reservläge: går att logga in och läsa men inte ändra', async () => {
+    const app = await start({});
+    await app.inject({ method: 'POST', url: '/api/auth/setup', payload: admin });
+    const standby = await buildApp(app.db, { standby: true });
+
+    const login = await standby.inject({ method: 'POST', url: '/api/auth/login', payload: { email: admin.email, password: admin.password } });
+    expect(login.statusCode).toBe(200);
+    const cookies = { af_session: login.cookies.find((c) => c.name === 'af_session')!.value };
+
+    expect((await standby.inject({ method: 'GET', url: '/api/customers', cookies })).statusCode).toBe(200);
+    for (const [method, url] of [['POST', '/api/customers'], ['POST', '/api/invoices'], ['PATCH', '/api/customers/1'], ['DELETE', '/api/customers/1'], ['POST', '/api/auth/password']] as const) {
+      const res = await standby.inject({ method, url, cookies, payload: {} });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error).toBe('standby_read_only');
+    }
+    const status = await standby.inject({ method: 'GET', url: '/api/auth/status', cookies });
+    expect(status.json()).toMatchObject({ setup_required: false, standby: { copied_at: null }, user: { email: admin.email } });
+    expect((await app.inject({ method: 'GET', url: '/api/auth/status' })).json()).not.toHaveProperty('standby');
+    await standby.close();
+  });
+
+  it('reservläge utan kopia öppnar inte för att skapa en administratör', async () => {
+    const app = await start({ standby: true });
+    expect((await app.inject({ method: 'GET', url: '/api/auth/status' })).json()).toMatchObject({ setup_required: false });
+    expect((await app.inject({ method: 'POST', url: '/api/auth/setup', payload: admin })).statusCode).toBe(403);
+  });
 });
