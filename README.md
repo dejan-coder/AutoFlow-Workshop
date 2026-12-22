@@ -46,9 +46,9 @@ steg-för-steg-guide. Kort: `Procfile` startar programmet och kör databasmigrer
 kontrollerar att programmet och databasen svarar, och i drift (`NODE_ENV=production`) krävs https och en
 installationskod (`SETUP_TOKEN`) för att skapa den första administratören.
 
-## Egen server i verkstaden (Windows)
-Se [AutoFlow på en egen server-dator](docs/lokal-server.md). `windows/installera-server.ps1` installerar databas och program,
-autostart, brandväggsregel och daglig backup.
+## Egna datorer (Windows)
+Se [AutoFlow på egna datorer](docs/egen-server.md). `windows/installera.ps1` gör en dator till server eller backup, med autostart,
+kopia varje timme och åtkomst varifrån som helst via Tailscale. `windows/byt-lage.ps1` låter backup-datorn ta över.
 
 ## Driftsättning med Docker
 ```bash

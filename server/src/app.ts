@@ -46,7 +46,12 @@ export interface AppOptions {
   setupToken?: string;
   /** Kräv engångskoden (i drift). Utan kod går det då inte att skapa administratör via webben. */
   requireSetupToken?: boolean;
+  /** Reservläge på backup-datorn: allt går att läsa, inget går att ändra. */
+  standby?: boolean;
 }
+
+/** Det enda som får skrivas i reservläge: inloggningen på reservdatorn. */
+const STANDBY_WRITES = ['/api/auth/login', '/api/auth/logout'];
 
 export async function buildApp(db: Db, opts: AppOptions = {}) {
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
@@ -88,6 +93,16 @@ export async function buildApp(db: Db, opts: AppOptions = {}) {
     });
   }
 
+  if (opts.standby) {
+    // Nästa kopia från servern ersätter hela databasen, så ändringar här skulle försvinna. Fakturor skulle dessutom
+    // kunna få samma nummer som på servern.
+    app.addHook('onRequest', async (req) => {
+      const path = req.url.split('?')[0];
+      if (['GET', 'HEAD', 'OPTIONS'].includes(req.method) || STANDBY_WRITES.includes(path)) return;
+      throw new AppError(403, 'standby_read_only', 'Reservläge: här går det bara att läsa. Gör ändringen på servern.');
+    });
+  }
+
   // Grundläggande säkerhetsrubriker på alla svar
   app.addHook('onSend', async (req, reply) => {
     reply.header('X-Content-Type-Options', 'nosniff');
@@ -114,6 +129,7 @@ export async function buildApp(db: Db, opts: AppOptions = {}) {
     cookieSecure: opts.cookieSecure ?? false,
     setupToken: opts.setupToken,
     requireSetupToken: opts.requireSetupToken ?? false,
+    standby: opts.standby ?? false,
   });
 
   await app.register(customerRoutes);

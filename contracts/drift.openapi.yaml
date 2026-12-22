@@ -14,7 +14,7 @@ paths:
   /api/auth/status:
     get:
       summary: Om första-start behövs och vem som är inloggad
-      responses: { '200': { description: '{ setup_required: boolean, user: User | null }' } }
+      responses: { '200': { description: '{ setup_required: boolean, user: User | null, standby?: { copied_at: string | null } }. standby finns bara på en reservdator, där allt utom inloggning svarar 403 standby_read_only vid ändringar.' } }
   /api/auth/setup:
     post:
       summary: Skapar första administratören (bara när det inte finns några användare) och loggar in
